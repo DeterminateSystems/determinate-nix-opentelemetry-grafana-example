@@ -1,0 +1,111 @@
+version: "0.5"
+
+# Expects CONFIG_DIR, DATA_DIR, and GRAFANA_HOME in the environment. Both
+# `nix develop` and `nix run` set them for you.
+
+processes:
+  # Stores the service graph metrics that Tempo generates
+  prometheus:
+    command: >-
+      prometheus
+      --config.file="$CONFIG_DIR/prometheus.yaml"
+      --storage.tsdb.path="$DATA_DIR/prometheus"
+      --web.listen-address=127.0.0.1:9090
+      --web.enable-remote-write-receiver
+    readiness_probe:
+      http_get:
+        host: 127.0.0.1
+        port: 9090
+        path: /-/ready
+      initial_delay_seconds: 1
+      period_seconds: 2
+      failure_threshold: 30
+    availability:
+      restart: on_failure
+
+  tempo:
+    command: >-
+      tempo
+      -target=all
+      -config.file="$CONFIG_DIR/tempo.yaml"
+      -config.expand-env=true
+    readiness_probe:
+      http_get:
+        host: 127.0.0.1
+        port: 3200
+        path: /ready
+      initial_delay_seconds: 2
+      period_seconds: 2
+      failure_threshold: 30
+    availability:
+      restart: on_failure
+    depends_on:
+      prometheus:
+        condition: process_healthy
+    # Tempo's backend worker can stall on SIGTERM; don't wait forever
+    shutdown:
+      timeout_seconds: 10
+
+  # Receives traces from Nix on localhost:4318 and forwards them to Tempo
+  otel-collector:
+    command: >-
+      otelcol-contrib
+      --config="$CONFIG_DIR/otel-collector.yaml"
+    depends_on:
+      tempo:
+        condition: process_healthy
+    readiness_probe:
+      http_get:
+        host: 127.0.0.1
+        port: 13133
+        path: /
+      initial_delay_seconds: 1
+      period_seconds: 2
+      failure_threshold: 30
+    availability:
+      restart: on_failure
+
+  grafana:
+    command: >-
+      grafana server
+      --homepath "$GRAFANA_HOME"
+    environment:
+      - GF_PATHS_DATA=${DATA_DIR}/grafana
+      - GF_PATHS_LOGS=${DATA_DIR}/grafana/logs
+      - GF_PATHS_PLUGINS=${DATA_DIR}/grafana/plugins
+      - GF_PATHS_PROVISIONING=${CONFIG_DIR}/grafana/provisioning
+      - GF_SERVER_HTTP_ADDR=127.0.0.1
+      - GF_SERVER_HTTP_PORT=3000
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+      - GF_AUTH_DISABLE_LOGIN_FORM=true
+      - GF_ANALYTICS_REPORTING_ENABLED=false
+      - GF_ANALYTICS_CHECK_FOR_UPDATES=false
+      - GF_NEWS_NEWS_FEED_ENABLED=false
+    depends_on:
+      tempo:
+        condition: process_healthy
+    readiness_probe:
+      http_get:
+        host: 127.0.0.1
+        port: 3000
+        path: /api/health
+      initial_delay_seconds: 2
+      period_seconds: 2
+      failure_threshold: 30
+    availability:
+      restart: on_failure
+
+  # Makes the provisioned Nix dashboard Grafana's home page
+  grafana-home:
+    command: >-
+      curl --fail --silent --show-error
+      -X PUT -H 'Content-Type: application/json'
+      -d '{"homeDashboardUID":"nix-time"}'
+      http://127.0.0.1:3000/api/org/preferences
+    depends_on:
+      grafana:
+        condition: process_healthy
+    availability:
+      restart: on_failure
+      max_restarts: 5
