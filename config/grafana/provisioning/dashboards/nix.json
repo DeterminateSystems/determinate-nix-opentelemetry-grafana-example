@@ -1,0 +1,42 @@
+{
+  "uid": "determinate-nix",
+  "title": "Determinate Nix",
+  "tags": ["nix", "opentelemetry"],
+  "timezone": "browser",
+  "editable": false,
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "schemaVersion": 41,
+  "panels": [
+    {
+      "id": 1,
+      "type": "table",
+      "title": "Flake evaluations",
+      "description": "Time spent evaluating flake outputs, from EvaluateFlakeDerivationOutput spans",
+      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 12 },
+      "datasource": { "type": "tempo", "uid": "tempo" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "tempo", "uid": "tempo" },
+          "queryType": "traceql",
+          "query": "{ name = \"EvaluateFlakeDerivationOutput\" }",
+          "tableType": "spans",
+          "limit": 50,
+          "spss": 20
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [{ "displayName": "Duration", "desc": true }]
+      }
+    }
+  ]
+}
