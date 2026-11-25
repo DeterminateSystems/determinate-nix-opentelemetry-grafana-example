@@ -76,7 +76,7 @@
             name = "run-example";
 
             package = pkgs.writeShellScriptBin "process-compose" ''
-              exec ${pkgs.lib.getExe pkgs.process-compose} --ordered-shutdown "$@"
+              exec ${pkgs.lib.getExe pkgs.process-compose} --ordered-shutdown --port 8090 "$@"
             '';
 
             packages = [ pkgs.curl ];

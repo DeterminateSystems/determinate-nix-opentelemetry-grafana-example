@@ -6,36 +6,55 @@
   "editable": false,
   "refresh": "30s",
   "time": {
-    "from": "now-6h",
+    "from": "now-1h",
     "to": "now"
   },
   "schemaVersion": 41,
   "panels": [
     {
       "id": 1,
-      "type": "table",
-      "title": "Flake evaluations",
-      "description": "Time spent evaluating flake outputs, from EvaluateFlakeDerivationOutput spans",
-      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 12 },
+      "type": "timeseries",
+      "title": "Flake evaluation time",
+      "description": "p50 and p95 duration of EvaluateFlakeDerivationOutput spans per minute",
+      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 10 },
       "datasource": { "type": "tempo", "uid": "tempo" },
+      "interval": "1m",
       "targets": [
         {
           "refId": "A",
           "datasource": { "type": "tempo", "uid": "tempo" },
           "queryType": "traceql",
-          "query": "{ name = \"EvaluateFlakeDerivationOutput\" }",
-          "tableType": "spans",
-          "limit": 50,
-          "spss": 20
+          "query": "{ name = \"EvaluateFlakeDerivationOutput\" } | quantile_over_time(duration, .5, .95)",
+          "metricsQueryType": "range",
+          "step": "1m"
         }
       ],
       "fieldConfig": {
-        "defaults": {},
-        "overrides": []
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "barAlignment": 0,
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "showPoints": "never"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "0.5" },
+            "properties": [{ "id": "displayName", "value": "p50" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "0.95" },
+            "properties": [{ "id": "displayName", "value": "p95" }]
+          }
+        ]
       },
       "options": {
-        "showHeader": true,
-        "sortBy": [{ "displayName": "Duration", "desc": true }]
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
       }
     }
   ]
