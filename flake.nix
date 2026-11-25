@@ -32,6 +32,8 @@
               grafana
               process-compose
             ];
+
+            env.GRAFANA_HOME = "${pkgs.grafana}/share/grafana";
           };
         }
       );
