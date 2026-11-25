@@ -36,6 +36,7 @@
       schemas = {
         inherit (inputs.flake-schemas.schemas)
           apps
+          checks
           devShells
           formatter
           schemas
@@ -130,6 +131,16 @@
               };
             };
           };
+        }
+      );
+
+      checks = forEachSupportedSystem (
+        { pkgs, ... }:
+        {
+          shellcheck = pkgs.runCommand "shellcheck" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
+            shellcheck --shell=bash ${./scripts}/*.sh
+            touch $out
+          '';
         }
       );
 
