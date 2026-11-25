@@ -75,6 +75,10 @@
           example = pkgs.lib.mkProcessTree {
             name = "run-example";
 
+            package = pkgs.writeShellScriptBin "process-compose" ''
+              exec ${pkgs.lib.getExe pkgs.process-compose} --ordered-shutdown "$@"
+            '';
+
             packages = [ pkgs.curl ];
 
             environment = {
@@ -84,7 +88,7 @@
             processes = {
               tempo = {
                 packages = [ pkgs.tempo ];
-                command = "tempo -config.file=${./config/tempo.yaml} -config.expand-env=true";
+                command = "exec tempo -config.file=${./config/tempo.yaml} -config.expand-env=true";
                 readiness_probe = {
                   exec.command = "curl -fsS http://127.0.0.1:3200/ready";
                   initial_delay_seconds = 2;
@@ -94,7 +98,7 @@
 
               otelcol = {
                 packages = [ pkgs.opentelemetry-collector ];
-                command = "otelcol --config=${./config/otelcol.yaml}";
+                command = "exec otelcol --config=${./config/otelcol.yaml}";
                 depends_on.tempo.condition = "process_healthy";
                 readiness_probe = {
                   exec.command = "curl -fsS http://127.0.0.1:13133/";
@@ -105,7 +109,7 @@
 
               grafana = {
                 packages = [ pkgs.grafana ];
-                command = "grafana server --homepath ${pkgs.grafana}/share/grafana --config ${./config/grafana/grafana.ini}";
+                command = "exec grafana server --homepath ${pkgs.grafana}/share/grafana --config ${./config/grafana/grafana.ini}";
                 environment = {
                   GRAFANA_PROVISIONING_DIR = "${./config/grafana/provisioning}";
                 };
