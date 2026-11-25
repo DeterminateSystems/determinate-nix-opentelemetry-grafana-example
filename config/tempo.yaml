@@ -1,0 +1,34 @@
+stream_over_http_enabled: true
+
+server:
+  http_listen_address: 127.0.0.1
+  http_listen_port: 3200
+  grpc_listen_address: 127.0.0.1
+  grpc_listen_port: 9095
+
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 127.0.0.1:4417
+
+live_store:
+  shutdown_marker_dir: ${DATA_DIR}/tempo/live-store/shutdown-marker
+  wal:
+    path: ${DATA_DIR}/tempo/live-store/wal
+
+block_builder:
+  wal:
+    path: ${DATA_DIR}/tempo/block-builder/wal
+
+backend_scheduler:
+  local_work_path: ${DATA_DIR}/tempo/backend-scheduler
+
+storage:
+  trace:
+    backend: local
+    wal:
+      path: ${DATA_DIR}/tempo/wal
+    local:
+      path: ${DATA_DIR}/tempo/blocks

@@ -48,7 +48,7 @@
         {
           default = pkgs.mkShellNoCC {
             packages = with pkgs; [
-              opentelemetry-collector-contrib
+              opentelemetry-collector
               tempo
               grafana
 
@@ -83,7 +83,7 @@
             processes = {
               tempo = {
                 packages = [ pkgs.tempo ];
-                command = "tempo -config.file=config/tempo.yaml";
+                command = "tempo -config.file=${./config/tempo.yaml} -config.expand-env=true";
                 readiness_probe = {
                   exec.command = "curl -fsS http://127.0.0.1:3200/ready";
                   initial_delay_seconds = 2;
@@ -92,8 +92,8 @@
               };
 
               otelcol = {
-                packages = [ pkgs.opentelemetry-collector-contrib ];
-                command = "otelcol-contrib --config=config/otelcol.yaml";
+                packages = [ pkgs.opentelemetry-collector ];
+                command = "otelcol --config=${./config/otelcol.yaml}";
                 depends_on.tempo.condition = "process_healthy";
                 readiness_probe = {
                   exec.command = "curl -fsS http://127.0.0.1:13133/";
@@ -104,15 +104,9 @@
 
               grafana = {
                 packages = [ pkgs.grafana ];
-                command = "grafana server --homepath ${pkgs.grafana}/share/grafana";
+                command = "grafana server --homepath ${pkgs.grafana}/share/grafana --config ${./config/grafana/grafana.ini}";
                 environment = {
-                  GF_PATHS_DATA = "$DATA_DIR/grafana";
-                  GF_PATHS_LOGS = "$DATA_DIR/grafana/logs";
-                  GF_PATHS_PLUGINS = "$DATA_DIR/grafana/plugins";
-                  GF_PATHS_PROVISIONING = "$PWD/config/grafana/provisioning";
-                  GF_AUTH_ANONYMOUS_ENABLED = "true";
-                  GF_AUTH_ANONYMOUS_ORG_ROLE = "Admin";
-                  GF_AUTH_DISABLE_LOGIN_FORM = "true";
+                  GRAFANA_PROVISIONING_DIR = "${./config/grafana/provisioning}";
                 };
                 depends_on.tempo.condition = "process_healthy";
                 readiness_probe = {
