@@ -1,6 +1,7 @@
 nixpkgs="https://flakehub.com/f/DeterminateSystems/nixpkgs-weekly/0.1"
 packages=(hello cowsay figlet)
 interval="${TRACE_INTERVAL:-30}"
+failure_rate="${FAILURE_RATE:-5}"
 ready_marker="$DATA_DIR/traces-ready"
 
 rm -f "$ready_marker"
@@ -22,8 +23,10 @@ while true; do
 
   nix build --no-link --file "$DEMO_DERIVATION" --argstr seed "$seed" fast medium slow
 
-  echo "Running a build that fails on purpose"
-  nix build --no-link --file "$DEMO_DERIVATION" --argstr seed "$seed" broken || true
+  if ((RANDOM % 100 < failure_rate)); then
+    echo "Running a build that fails on purpose"
+    nix build --no-link --file "$DEMO_DERIVATION" --argstr seed "$seed" broken || true
+  fi
 
   if [[ ! -e "$ready_marker" ]]; then
     mkdir -p "$DATA_DIR"
