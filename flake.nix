@@ -78,6 +78,7 @@
 
             environment = {
               DATA_DIR = "$PWD/.data";
+              OTEL_EXPORTER_OTLP_ENDPOINT = "http://127.0.0.1:4318";
             };
 
             processes = {
@@ -113,6 +114,18 @@
                   exec.command = "curl -fsS http://127.0.0.1:3000/api/health";
                   initial_delay_seconds = 5;
                   period_seconds = 5;
+                };
+              };
+
+              generate-traces = {
+                command = builtins.readFile ./scripts/generate-traces.sh;
+                environment = {
+                  DEMO_DERIVATION = "${./scripts/demo.nix}";
+                  NIX_DEBUG_OTEL = "1";
+                };
+                depends_on = {
+                  otelcol.condition = "process_healthy";
+                  grafana.condition = "process_healthy";
                 };
               };
             };
