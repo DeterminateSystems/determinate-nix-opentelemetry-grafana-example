@@ -7,6 +7,11 @@ receivers:
         endpoint: 127.0.0.1:4318
 
 processors:
+  filter/nix-only:
+    error_mode: ignore
+    traces:
+      span:
+        - resource.attributes["service.name"] != "nix" and resource.attributes["service.name"] != "nix-daemon"
   batch:
 
 exporters:
@@ -27,6 +32,7 @@ service:
       receivers:
         - otlp
       processors:
+        - filter/nix-only
         - batch
       exporters:
         - otlp_grpc/tempo
