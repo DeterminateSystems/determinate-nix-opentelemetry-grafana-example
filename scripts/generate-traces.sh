@@ -10,4 +10,4 @@ nix build --no-link --file "$DEMO_DERIVATION" --argstr seed "$(date +%s)"
 
 nix build --no-link --file "$DEMO_DERIVATION" --argstr seed "$(date +%s)" --arg fail true || true
 
-echo "Done. Explore the traces at http://127.0.0.1:3000/explore"
+echo "Done. Grafana is starting at http://127.0.0.1:3000/explore"

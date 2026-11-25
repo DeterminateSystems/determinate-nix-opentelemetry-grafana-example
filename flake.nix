@@ -79,7 +79,6 @@
 
             environment = {
               DATA_DIR = "$PWD/.data";
-              OTEL_EXPORTER_OTLP_ENDPOINT = "http://127.0.0.1:4318";
             };
 
             processes = {
@@ -110,7 +109,7 @@
                 environment = {
                   GRAFANA_PROVISIONING_DIR = "${./config/grafana/provisioning}";
                 };
-                depends_on.tempo.condition = "process_healthy";
+                depends_on.generate-traces.condition = "process_completed";
                 readiness_probe = {
                   exec.command = "curl -fsS http://127.0.0.1:3000/api/health";
                   initial_delay_seconds = 5;
@@ -123,11 +122,9 @@
                 environment = {
                   DEMO_DERIVATION = "${./scripts/demo.nix}";
                   NIX_DEBUG_OTEL = "1";
+                  OTEL_EXPORTER_OTLP_ENDPOINT = "http://127.0.0.1:4318";
                 };
-                depends_on = {
-                  otelcol.condition = "process_healthy";
-                  grafana.condition = "process_healthy";
-                };
+                depends_on.otelcol.condition = "process_healthy";
               };
             };
           };
