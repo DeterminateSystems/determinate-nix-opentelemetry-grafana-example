@@ -67,15 +67,15 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "red",
+                "color": "#ec2c5b",
                 "value": null
               },
               {
-                "color": "orange",
+                "color": "#b06000",
                 "value": 0.5
               },
               {
-                "color": "green",
+                "color": "#0d766a",
                 "value": 0.8
               }
             ]
@@ -263,7 +263,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "green"
+                  "fixedColor": "#14b8a6"
                 }
               }
             ]
@@ -278,7 +278,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "orange"
+                  "fixedColor": "#ea741f"
                 }
               }
             ]
@@ -502,6 +502,10 @@
               "mode": "normal",
               "group": "A"
             }
+          },
+          "color": {
+            "mode": "shades",
+            "fixedColor": "#ec2c5b"
           }
         },
         "overrides": []
@@ -532,7 +536,7 @@
       "id": 8,
       "type": "table",
       "title": "Recent failures",
-      "description": "The latest failed builds with Nix's error message and the last lines of the build log. Select a trace ID to open the whole trace.",
+      "description": "The latest failed builds with the first line of Nix's error message. Hover over an error and select the inspect icon to see the full message and the last lines of the build log, or select a span ID to open the whole trace.",
       "gridPos": {
         "x": 10,
         "y": 18,
@@ -576,8 +580,26 @@
                 "id": "custom.cellOptions",
                 "value": {
                   "type": "auto",
-                  "wrapText": true
+                  "wrapText": false
                 }
+              },
+              {
+                "id": "custom.inspect",
+                "value": true
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "regex",
+                    "options": {
+                      "pattern": "^([^\\n]*)[\\s\\S]*$",
+                      "result": {
+                        "text": "$1"
+                      }
+                    }
+                  }
+                ]
               },
               {
                 "id": "custom.minWidth",
@@ -637,7 +659,7 @@
       },
       "options": {
         "showHeader": true,
-        "cellHeight": "lg",
+        "cellHeight": "sm",
         "footer": {
           "show": false
         },
@@ -723,7 +745,7 @@
           "min": 0,
           "color": {
             "mode": "fixed",
-            "fixedColor": "blue"
+            "fixedColor": "#1e9fd9"
           }
         },
         "overrides": []
@@ -826,6 +848,10 @@
               "mode": "none",
               "group": "A"
             }
+          },
+          "color": {
+            "mode": "shades",
+            "fixedColor": "#1e9fd9"
           }
         },
         "overrides": []
@@ -900,7 +926,7 @@
           "noValue": "0",
           "color": {
             "mode": "fixed",
-            "fixedColor": "green"
+            "fixedColor": "#14b8a6"
           }
         },
         "overrides": []
@@ -980,7 +1006,7 @@
           "noValue": "0",
           "color": {
             "mode": "fixed",
-            "fixedColor": "orange"
+            "fixedColor": "#ea741f"
           }
         },
         "overrides": []
@@ -1066,9 +1092,59 @@
               "mode": "none",
               "group": "A"
             }
+          },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#faa61a"
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "cache.nixos.org"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#1e9fd9"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "cache.flakehub.com"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8b2cbf"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "edge.cache.flakehub.com"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#cd1e8b"
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {
