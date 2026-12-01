@@ -124,6 +124,7 @@
               generate-traces = {
                 command = builtins.readFile ./scripts/generate-traces.sh;
                 environment = {
+                  COREUTILS = "${pkgs.coreutils}";
                   DEMO_DERIVATION = "${./scripts/demo.nix}";
                   NIX_DEBUG_OTEL = "1";
                   OTEL_EXPORTER_OTLP_ENDPOINT = "http://127.0.0.1:4318";
