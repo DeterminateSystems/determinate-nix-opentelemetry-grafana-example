@@ -1,33 +1,31 @@
-# Generates Nix traces that look like a CI system building a busy monorepo
-# (scripts/demo.nix). Each round is a new commit on main that changes a few
-# packages. Some commits break a package until a later commit fixes it, some
-# rounds also build a pull request at the same time, and the time between
-# rounds varies, with the occasional quiet stretch.
+# Generates Nix traces that look like a CI system building a monorepo
+# (scripts/demo.nix). Each round is a new commit that changes a few packages,
+# and some commits break a package until a later commit fixes it.
 #
 # Written for bash 3.2 (macOS's /bin/bash), so no associative arrays.
 
 nixpkgs="https://flakehub.com/f/DeterminateSystems/nixpkgs-weekly/0.1"
-interval="${TRACE_INTERVAL:-30}"
+interval="${TRACE_INTERVAL:-15}"
 fix_marker="$DATA_DIR/fix-impurity"
-state_dir="$DATA_DIR/demo-project"
+state_file="$DATA_DIR/demo-project.json"
 
-# Small tools from Nixpkgs. Each job deletes a few of them and downloads them
+# Small tools from Nixpkgs. Each round deletes a few of them and downloads them
 # again, the way a fresh builder would.
 tools=(hello cowsay figlet jq ripgrep fd tree htop bat hyperfine tokei fzf)
 
 # Packages in scripts/demo.nix that a commit can change.
 sources=(
-  proto core-lib auth-lib db-lib http-lib metrics-lib api-server worker cli
-  web-frontend docs api-server-tests worker-tests cli-tests integration-tests
+  core-lib db-lib api-server worker web-frontend docs
+  api-server-tests worker-tests integration-tests
 )
 # Index into `sources`, weighted so services, tests, and docs change more
 # often than the shared libraries that most of the project depends on.
-weighted=(0 1 2 3 4 5 6 6 6 6 7 7 7 8 8 9 9 9 10 10 11 11 11 12 12 13 14 14)
+weighted=(0 1 2 2 2 3 3 4 4 4 5 5 6 6 7 8)
 
 # Packages that CI builds. Their dependencies cover the rest of the project.
 targets=(
-  api-server-image worker-image web-frontend docs
-  api-server-tests worker-tests cli-tests integration-tests
+  api-server-image web-frontend docs
+  api-server-tests worker-tests integration-tests
 )
 
 # For each package in `sources`, the number of the last commit that changed it.
@@ -37,8 +35,8 @@ for i in "${!sources[@]}"; do
 done
 
 commit=0
-broken=""     # The package a bad commit on main has broken, if any
-fix_round=0   # The round in which a later commit fixes it
+broken=""   # The package a bad commit has broken, if any
+fixed_at=0  # The commit that fixes it
 
 # Sets `picked` to a random argument. It doesn't print it, because $RANDOM
 # doesn't advance in a command substitution's subshell in older bash versions.
@@ -47,82 +45,54 @@ pick() {
   picked=${items[RANDOM % ${#items[@]}]}
 }
 
-# Writes the project state for scripts/demo.nix. The optional second and third
-# arguments describe a pull request on top of main: a package it changes and
-# whether that change breaks it.
-write_state() {
-  local file="$1" pr_change="${2:-}" pr_breaks="${3:-}" json="" i n broken_json=""
+# Records that the current commit changes the package named $1.
+change() {
+  local i
   for i in "${!sources[@]}"; do
-    n=${changed_at[i]}
-    if [[ "${sources[i]}" == "$pr_change" ]]; then
-      n=$((100000 + commit))
+    if [[ "${sources[i]}" == "$1" ]]; then
+      changed_at[i]=$commit
     fi
-    json+="\"${sources[i]}\":$n,"
+  done
+}
+
+# Writes the project state for scripts/demo.nix.
+write_state() {
+  local json="" i broken_json=""
+  for i in "${!sources[@]}"; do
+    json+="\"${sources[i]}\":${changed_at[i]},"
   done
   if [[ -n "$broken" ]]; then
     broken_json="\"$broken\""
   fi
-  if [[ "$pr_breaks" == true ]]; then
-    broken_json+="${broken_json:+,}\"$pr_change\""
-  fi
-  printf '{"changed":{%s},"broken":[%s]}\n' "${json%,}" "$broken_json" >"$file"
+  printf '{"changed":{%s},"broken":[%s]}\n' "${json%,}" "$broken_json" >"$state_file"
 }
 
-# Runs one CI job: evaluates something from Nixpkgs, downloads a few tools,
-# and builds the project as described by the state file in $2.
-run_job() {
-  local name="$1" state_file="$2" downloads=() i
-  echo "[$name] Building commit $commit"
-
-  pick "${tools[@]}"
-  nix eval --no-eval-cache "$nixpkgs#$picked.version" >/dev/null || true
-
-  for ((i = 0; i < 2 + RANDOM % 3; i++)); do
-    pick "${tools[@]}"
-    downloads+=("$nixpkgs#$picked")
-    nix store delete "$nixpkgs#$picked" >/dev/null 2>&1 || true
-  done
-  nix build --no-link "${downloads[@]}" || true
-
-  nix build --no-link --keep-going --option timeout 60 --file "$DEMO_DERIVATION" \
-    --argstr coreutils "$COREUTILS" --arg fixImpurity "$fix_impurity" \
-    --argstr stateFile "$state_file" "${targets[@]}" || true
-  echo "[$name] Done"
-}
-
-mkdir -p "$state_dir"
+mkdir -p "$DATA_DIR"
 
 echo "Sending traces to $OTEL_EXPORTER_OTLP_ENDPOINT about every ${interval}s"
 echo "To fix the demo project's impure build, run: touch $fix_marker"
 
-round=1
 while true; do
   commit=$((commit + 1))
 
-  # A new commit on main changes one to three packages.
+  # Each commit changes one to three packages.
   for ((i = 0; i < 1 + RANDOM % 3; i++)); do
     pick "${weighted[@]}"
     changed_at[picked]=$commit
   done
 
-  if [[ -n "$broken" && $round -ge $fix_round ]]; then
+  # About one commit in eight breaks a package, and a commit two to four
+  # rounds later fixes it.
+  if [[ -n "$broken" && $commit -ge $fixed_at ]]; then
     echo "Commit $commit fixes $broken"
-    for i in "${!sources[@]}"; do
-      if [[ "${sources[i]}" == "$broken" ]]; then
-        changed_at[i]=$commit
-      fi
-    done
+    change "$broken"
     broken=""
   elif [[ -z "$broken" ]] && ((RANDOM % 100 < 12)); then
     pick "${weighted[@]}"
     broken=${sources[picked]}
-    fix_round=$((round + 2 + RANDOM % 3))
+    fixed_at=$((commit + 2 + RANDOM % 3))
     echo "Commit $commit breaks $broken"
-    for i in "${!sources[@]}"; do
-      if [[ "${sources[i]}" == "$broken" ]]; then
-        changed_at[i]=$commit
-      fi
-    done
+    change "$broken"
   fi
 
   fix_impurity=false
@@ -130,32 +100,24 @@ while true; do
     fix_impurity=true
   fi
 
-  write_state "$state_dir/main.json"
-  run_job main "$state_dir/main.json" &
+  write_state
+  echo "Building commit $commit"
 
-  # About a quarter of the time, CI also builds a pull request. One in five
-  # pull requests breaks the package it changes.
-  if ((RANDOM % 100 < 25)); then
-    pr_breaks=false
-    if ((RANDOM % 100 < 20)); then
-      pr_breaks=true
-    fi
-    pick "${weighted[@]}"
-    write_state "$state_dir/pr.json" "${sources[picked]}" "$pr_breaks"
-    run_job pull-request "$state_dir/pr.json" &
-  fi
+  pick "${tools[@]}"
+  nix eval --no-eval-cache "$nixpkgs#$picked.version" >/dev/null || true
 
-  wait
+  downloads=()
+  for ((i = 0; i < 2 + RANDOM % 3; i++)); do
+    pick "${tools[@]}"
+    downloads+=("$nixpkgs#$picked")
+    nix store delete "$nixpkgs#$picked" >/dev/null 2>&1 || true
+  done
+  nix build --no-link "${downloads[@]}" || true
 
-  # Wait between a third and five thirds of the interval, and now and then go
-  # quiet for a few minutes.
-  if ((RANDOM % 100 < 8)); then
-    pause=$((120 + RANDOM % 120))
-    echo "Quiet for ${pause}s"
-  else
-    pause=$((interval / 3 + RANDOM % (interval * 4 / 3 + 1)))
-  fi
+  nix build --no-link --keep-going --file "$DEMO_DERIVATION" \
+    --argstr coreutils "$COREUTILS" --arg fixImpurity "$fix_impurity" \
+    --argstr stateFile "$state_file" "${targets[@]}" || true
 
-  round=$((round + 1))
-  sleep "$pause"
+  # Wait between half and one and a half times the interval.
+  sleep $((interval / 2 + RANDOM % (interval + 1)))
 done

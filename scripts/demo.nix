@@ -2,8 +2,8 @@
 # system were building each new commit.
 #
 # The trace generator writes a state file that records, for each package, the
-# number of the last commit that changed it, plus the packages that a bad
-# commit broke. A package's version comes from the last commit that changed it
+# number of the last commit that changed it, plus the package that a bad commit
+# broke, if any. A package's version comes from the last commit that changed it
 # or any of its dependencies, so a package version maps to exactly one
 # derivation, unless something impure sneaks in.
 #
@@ -43,44 +43,21 @@ let
       builtins.substring 0 7 (builtins.hashString "sha1" "commit-${toString (lastChange name)}")
     }";
 
-  compiling = name: "Compiling ${name} v${version name}";
-
   # Each package's build takes `duration` seconds give or take 30%, and about
-  # one build in 20 takes twice as long.
+  # one build in 20 takes twice as long. The durations are short so that the
+  # dashboard fills up quickly.
   #
   # error: what the build prints when a bad commit has broken it.
   # flaky: errors that a flaky test prints about 7% of the time.
-  # hangs: whether the build occasionally hangs until Nix times it out.
   specs = {
-    proto = {
-      duration = 2;
-      log = "Generating protobuf bindings for api/v1";
-      error = ''api/v1/builds.proto:57:3: Field number 4 has already been used in "BuildRequest" by field "priority".'';
-    };
     core-lib = {
-      deps = [ "proto" ];
-      duration = 4;
+      duration = 1;
       error = "error[E0308]: mismatched types\n  --> src/store/path.rs:88:22";
-    };
-    auth-lib = {
-      deps = [ "core-lib" ];
-      duration = 3;
-      error = "error[E0425]: cannot find function `verify_token_claims` in this scope\n  --> src/jwt.rs:41:9";
     };
     db-lib = {
       deps = [ "core-lib" ];
-      duration = 5;
-      error = "error[E0599]: no method named `fetch_optional` found for struct `QueryBuilder`\n  --> src/queries.rs:203:14";
-    };
-    http-lib = {
-      deps = [ "core-lib" ];
-      duration = 3;
-      error = "error[E0277]: `Rc<Session>` cannot be sent between threads safely\n  --> src/client.rs:117:5";
-    };
-    metrics-lib = {
-      deps = [ "core-lib" ];
       duration = 2;
-      error = "error[E0432]: unresolved import `prometheus::exponential_buckets`\n  --> src/histogram.rs:3:5";
+      error = "error[E0599]: no method named `fetch_optional` found for struct `QueryBuilder`\n  --> src/queries.rs:203:14";
     };
     build-info = {
       duration = 1;
@@ -88,47 +65,33 @@ let
     };
     api-server = {
       deps = [
-        "auth-lib"
         "db-lib"
-        "http-lib"
-        "metrics-lib"
         "build-info"
       ];
-      duration = 12;
+      duration = 4;
       error = "error[E0061]: this function takes 3 arguments but 2 arguments were supplied\n  --> src/routes/upload.rs:142:17";
     };
     worker = {
       deps = [
         "db-lib"
-        "metrics-lib"
         "build-info"
       ];
-      duration = 9;
+      duration = 3;
       error = "error[E0382]: borrow of moved value: `job`\n  --> src/queue.rs:76:31";
     };
-    cli = {
-      deps = [
-        "http-lib"
-        "build-info"
-      ];
-      duration = 6;
-      error = "error[E0004]: non-exhaustive patterns: `Command::Logs` not covered\n  --> src/main.rs:58:11";
-    };
     web-frontend = {
-      deps = [ "proto" ];
-      duration = 15;
+      duration = 4;
       log = "vite v6.2.0 building for production...";
       error = "src/components/BuildList.tsx(88,5): error TS2322: Type 'string | undefined' is not assignable to type 'string'.";
     };
     docs = {
-      deps = [ "proto" ];
-      duration = 4;
+      duration = 1;
       log = "Building the documentation site";
       error = "error: broken link in reference/auth.md: #token-scopes doesn't exist";
     };
     api-server-tests = {
       deps = [ "api-server" ];
-      duration = 6;
+      duration = 2;
       log = "running 148 tests";
       error = "FAIL test_upload_resume: assertion failed: `(left == right)`\n  left: `206`\n right: `200`";
       flaky = [
@@ -138,37 +101,25 @@ let
     };
     worker-tests = {
       deps = [ "worker" ];
-      duration = 5;
+      duration = 2;
       log = "running 63 tests";
       error = "FAIL test_retry_backoff: expected 3 retries, got 2";
       flaky = [ "FAIL test_queue_drain: timed out after 30s waiting for job 1834" ];
-    };
-    cli-tests = {
-      deps = [ "cli" ];
-      duration = 3;
-      log = "running 41 tests";
-      error = "FAIL test_logs_follow: snapshot mismatch in tests/snapshots/logs_follow.snap";
     };
     integration-tests = {
       deps = [
         "api-server"
         "worker"
       ];
-      duration = 14;
+      duration = 3;
       log = "Starting api-server and worker for end-to-end tests";
       error = "FAIL test_end_to_end_upload: api-server returned 500: column \"priority\" does not exist";
       flaky = [ "FAIL test_end_to_end_upload: worker didn't pick up job within 10s" ];
-      hangs = true;
     };
     api-server-image = {
       deps = [ "api-server" ];
-      duration = 3;
+      duration = 1;
       log = "Building OCI image api-server";
-    };
-    worker-image = {
-      deps = [ "worker" ];
-      duration = 3;
-      log = "Building OCI image worker";
     };
   };
 
@@ -206,24 +157,13 @@ let
         ''
           rand() { od -An -N2 -tu2 /dev/urandom | tr -d ' '; }
 
-          echo ${shellQuote (spec.log or (compiling name))}
+          echo ${shellQuote (spec.log or "Compiling ${name} v${version name}")}
 
           # Duration in tenths of a second.
           d=$(( ${toString (spec.duration * 10)} * (70 + $(rand) % 61) / 100 ))
           if [ $(( $(rand) % 100 )) -lt 5 ]; then
             d=$(( d * 2 ))
           fi
-          ${
-            if spec.hangs or false then
-              ''
-                if [ $(( $(rand) % 100 )) -lt 4 ]; then
-                  echo "test_end_to_end_upload: waiting for worker..."
-                  sleep 600
-                fi
-              ''
-            else
-              ""
-          }
           sleep $(( d / 10 )).$(( d % 10 ))
 
           ${if broken then failWithOneOf [ spec.error ] else ""}
