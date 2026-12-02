@@ -52,7 +52,7 @@ pick() {
 # arguments describe a pull request on top of main: a package it changes and
 # whether that change breaks it.
 write_state() {
-  local file="$1" pr_change="$2" pr_breaks="$3" json="" i n broken_json=""
+  local file="$1" pr_change="${2:-}" pr_breaks="${3:-}" json="" i n broken_json=""
   for i in "${!sources[@]}"; do
     n=${changed_at[i]}
     if [[ "${sources[i]}" == "$pr_change" ]]; then
