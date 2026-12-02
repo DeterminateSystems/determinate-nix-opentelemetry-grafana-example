@@ -2,9 +2,9 @@
 
 [![FlakeHub](https://img.shields.io/endpoint?url=https://flakehub.com/f/DeterminateSystems/determinate-nix-opentelemetry-grafana-example/badge)](https://flakehub.com/flake/DeterminateSystems/determinate-nix-opentelemetry-grafana-example)
 
-This example project demonstrates what you can learn about your Nix builds from the [OpenTelemetry traces][determinate-nix-otel] that [Determinate Nix][determinate-nix] emits.
+This example project provides a vivid demonstration of what you can learn about your Nix builds from the [OpenTelemetry traces][determinate-nix-otel] that [Determinate Nix][determinate-nix] emits.
 It runs a local tracing stack, generates realistic Nix traces in a loop, and presents the results in a [Grafana] dashboard.
-That dashboard answers questions you'd ask about your own build setup, such as whether the binary cache is doing its job, what's failing, where the build time goes, and which packages are being rebuilt but shouldn't.
+That dashboard answers questions you'd ask about your own build setup, such as whether the binary cache is working as expected, what's failing, where the build time goes, and which packages are being rebuilt but shouldn't.
 
 ## Running the example
 
@@ -30,12 +30,12 @@ It stores its data in a `.data` directory inside your current directory, so if y
 
 ### Ports
 
-The example listens on these ports, all bound to `127.0.0.1`, so make sure nothing else is using them:
+The example listens on these ports, all bound to `127.0.0.1`, so make sure those ports are free prior to running the example on your system:
 
 | Port  | Service                 | Purpose                                                            |
 | ----- | ----------------------- | ------------------------------------------------------------------ |
 | 3000  | Grafana                 | The dashboard UI                                                   |
-| 3200  | Tempo                   | HTTP API that Grafana queries                                      |
+| 3200  | Tempo                   | The HTTP API that Grafana queries                                  |
 | 4317  | OpenTelemetry Collector | OpenTelemetry Protocol (OTLP) receiver over gRPC                   |
 | 4318  | OpenTelemetry Collector | OTLP receiver over HTTP, which Determinate Nix sends its traces to |
 | 4417  | Tempo                   | OTLP receiver over gRPC, which the collector forwards traces to    |
