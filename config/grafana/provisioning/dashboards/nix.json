@@ -8,7 +8,7 @@
   ],
   "timezone": "browser",
   "editable": false,
-  "refresh": "10s",
+  "refresh": "5s",
   "time": {
     "from": "now-1h",
     "to": "now"
@@ -16,13 +16,240 @@
   "schemaVersion": 41,
   "panels": [
     {
+      "id": 16,
+      "type": "row",
+      "title": "What are Nix commands doing?",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 17,
+      "type": "stat",
+      "title": "Nix commands run",
+      "description": "Nix commands (nix build, nix eval, and so on) run in the selected range. This comes from the Nix client, so it works even if the Nix daemon isn't exporting traces.",
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "queryType": "traceql",
+          "query": "{ resource.service.name = \"nix\" && nestedSetParent < 0 } | count_over_time()",
+          "metricsQueryType": "instant"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "0",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 18,
+      "type": "stat",
+      "title": "Command time (p95)",
+      "description": "95% of Nix commands in the selected range finished within this time. This comes from the Nix client, so it works even if the Nix daemon isn't exporting traces.",
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "queryType": "traceql",
+          "query": "{ resource.service.name = \"nix\" && nestedSetParent < 0 } | quantile_over_time(duration, .95)",
+          "metricsQueryType": "instant"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "0",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 19,
+      "type": "timeseries",
+      "title": "Command time by command (p95)",
+      "description": "How long each kind of Nix command takes. A step up means commands got slower: open a trace from before and after to see which part grew. This comes from the Nix client, so it works even if the Nix daemon isn't exporting traces.",
+      "gridPos": {
+        "x": 6,
+        "y": 1,
+        "w": 18,
+        "h": 8
+      },
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "queryType": "traceql",
+          "query": "{ resource.service.name = \"nix\" && nestedSetParent < 0 } | quantile_over_time(duration, .95) by (name)",
+          "metricsQueryType": "range",
+          "step": "1m"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 85,
+            "lineWidth": 0,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "shades",
+            "fixedColor": "#1e9fd9"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": ".*name=\"\\\\?\"?([^\"\\\\]+).*",
+            "renamePattern": "$1"
+          }
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "type": "table",
+      "title": "Recent commands",
+      "description": "The latest Nix commands. Select a trace ID to open the whole trace. This comes from the Nix client, so it works even if the Nix daemon isn't exporting traces.",
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "queryType": "traceql",
+          "query": "{ resource.service.name = \"nix\" && nestedSetParent < 0 }",
+          "tableType": "traces",
+          "limit": 20,
+          "spss": 1
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
       "id": 1,
       "type": "row",
       "title": "Is the cache doing its job?",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 0,
+        "y": 17,
         "w": 24,
         "h": 1
       },
@@ -35,7 +262,7 @@
       "description": "Share of store paths that came from a binary cache instead of being built. On a healthy farm this stays high and steady. If it drops, check the table below for packages that keep rebuilding.",
       "gridPos": {
         "x": 0,
-        "y": 1,
+        "y": 18,
         "w": 6,
         "h": 4
       },
@@ -163,7 +390,7 @@
       "description": "Total builder time in the selected range. Rebuilding something that should have come from a cache shows up here as wasted time.",
       "gridPos": {
         "x": 0,
-        "y": 5,
+        "y": 22,
         "w": 6,
         "h": 4
       },
@@ -216,7 +443,7 @@
       "description": "Each bar splits the paths a build needed into ones downloaded from a cache and ones built locally. A growing orange share means work the cache should be doing.",
       "gridPos": {
         "x": 6,
-        "y": 1,
+        "y": 18,
         "w": 18,
         "h": 8
       },
@@ -321,7 +548,7 @@
       "description": "A package version should be built once and then reused. If it's built again and again with a new derivation each time, something impure (a timestamp, an unpinned fetch, an environment variable) is changing its inputs. Open a trace, then compare two of its derivations with `nix derivation show` to find the input that changes.",
       "gridPos": {
         "x": 0,
-        "y": 9,
+        "y": 26,
         "w": 24,
         "h": 8
       },
@@ -454,7 +681,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 17,
+        "y": 34,
         "w": 24,
         "h": 1
       },
@@ -467,7 +694,7 @@
       "description": "Failed builds per minute, by package. A package that fails some of the time and passes otherwise is usually a flaky test.",
       "gridPos": {
         "x": 0,
-        "y": 18,
+        "y": 35,
         "w": 10,
         "h": 9
       },
@@ -539,7 +766,7 @@
       "description": "The latest failed builds with the first line of Nix's error message. Hover over an error and select the inspect icon to see the full message and the last lines of the build log, or select a span ID to open the whole trace.",
       "gridPos": {
         "x": 10,
-        "y": 18,
+        "y": 35,
         "w": 14,
         "h": 9
       },
@@ -705,7 +932,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 27,
+        "y": 44,
         "w": 24,
         "h": 1
       },
@@ -718,7 +945,7 @@
       "description": "Total time spent building each package in the selected range, top 10. These are the first places to look for something to cache or speed up.",
       "gridPos": {
         "x": 0,
-        "y": 28,
+        "y": 45,
         "w": 10,
         "h": 9
       },
@@ -814,7 +1041,7 @@
       "description": "How long each package takes to build. A step up means a package got slower: compare a trace from before and after.",
       "gridPos": {
         "x": 10,
-        "y": 28,
+        "y": 45,
         "w": 14,
         "h": 9
       },
@@ -885,7 +1112,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 37,
+        "y": 54,
         "w": 24,
         "h": 1
       },
@@ -898,7 +1125,7 @@
       "description": "Store paths downloaded from each cache. A cache that never shows up here isn't serving you anything.",
       "gridPos": {
         "x": 0,
-        "y": 38,
+        "y": 55,
         "w": 7,
         "h": 8
       },
@@ -978,7 +1205,7 @@
       "description": "Lookups that came back 404. Every substituter is asked about every path that isn't cached yet, so each miss is a round trip spent before a build can start. If a cache misses a lot and downloads little, consider removing it from `substituters`.",
       "gridPos": {
         "x": 7,
-        "y": 38,
+        "y": 55,
         "w": 7,
         "h": 8
       },
@@ -1058,7 +1285,7 @@
       "description": "How long it takes each cache to answer whether it has a path. A slow or unreachable cache slows down every build.",
       "gridPos": {
         "x": 14,
-        "y": 38,
+        "y": 55,
         "w": 10,
         "h": 8
       },
