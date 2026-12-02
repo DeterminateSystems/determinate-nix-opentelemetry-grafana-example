@@ -17,7 +17,7 @@ Run the example using the flake published on [FlakeHub]:
 nix run "https://flakehub.com/f/DeterminateSystems/determinate-nix-opentelemetry-grafana-example/0"
 ```
 
-Run it from a local clone of this repo:
+Or run it from a local clone of this repo:
 
 ```shell
 nix run
@@ -27,6 +27,21 @@ Then open your browser to http://127.0.0.1:3000.
 
 The example uses [process-compose] to start [Grafana Tempo][tempo], an [OpenTelemetry Collector][otel-collector], and [Grafana], generates some [Determinate Nix traces][determinate-nix-otel], and then serves a Grafana dashboard locally.
 It stores its data in a `.data` directory inside your current directory, so if you're running from the flakeref, you may need to delete that later.
+
+### Ports
+
+The example listens on these ports, all bound to `127.0.0.1`, so make sure nothing else is using them:
+
+| Port  | Service                 | Purpose                                                            |
+| ----- | ----------------------- | ------------------------------------------------------------------ |
+| 3000  | Grafana                 | The dashboard UI                                                   |
+| 3200  | Tempo                   | HTTP API that Grafana queries                                      |
+| 4317  | OpenTelemetry Collector | OpenTelemetry Protocol (OTLP) receiver over gRPC                   |
+| 4318  | OpenTelemetry Collector | OTLP receiver over HTTP, which Determinate Nix sends its traces to |
+| 4417  | Tempo                   | OTLP receiver over gRPC, which the collector forwards traces to    |
+| 8090  | process-compose         | API for controlling the running processes                          |
+| 9095  | Tempo                   | Internal gRPC server                                               |
+| 13133 | OpenTelemetry Collector | Health check endpoint                                              |
 
 [determinate-nix]: https://docs.determinate.systems/determinate-nix
 [determinate-nix-otel]: https://docs.determinate.systems/determinate-nix/opentelemetry
