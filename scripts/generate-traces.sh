@@ -38,6 +38,26 @@ commit=0
 broken=""   # The package a bad commit has broken, if any
 fixed_at=0  # The commit that fixes it
 
+# When process-compose stops this script, stop the command it's running too.
+# Otherwise that command keeps running after the script exits, and
+# process-compose waits for it before it can shut down.
+stop() {
+  trap - TERM INT
+  # shellcheck disable=SC2046
+  kill $(jobs -p) 2>/dev/null || true
+  wait
+  exit 0
+}
+trap stop TERM INT
+
+# Runs a command in the background and waits for it. Bash runs a trap only
+# after the current foreground command finishes, but it interrupts `wait`
+# right away.
+run() {
+  "$@" &
+  wait $!
+}
+
 # Sets `picked` to a random argument. It doesn't print it, because $RANDOM
 # doesn't advance in a command substitution's subshell in older bash versions.
 pick() {
@@ -104,7 +124,7 @@ while true; do
   echo "Building commit $commit"
 
   pick "${tools[@]}"
-  nix eval --no-eval-cache "$nixpkgs#$picked.version" >/dev/null || true
+  run nix eval --no-eval-cache "$nixpkgs#$picked.version" >/dev/null || true
 
   downloads=()
   for ((i = 0; i < 2 + RANDOM % 3; i++)); do
@@ -112,12 +132,12 @@ while true; do
     downloads+=("$nixpkgs#$picked")
     nix store delete "$nixpkgs#$picked" >/dev/null 2>&1 || true
   done
-  nix build --no-link "${downloads[@]}" || true
+  run nix build --no-link "${downloads[@]}" || true
 
-  nix build --no-link --keep-going --file "$DEMO_DERIVATION" \
+  run nix build --no-link --keep-going --file "$DEMO_DERIVATION" \
     --argstr coreutils "$COREUTILS" --arg fixImpurity "$fix_impurity" \
     --argstr stateFile "$state_file" "${targets[@]}" || true
 
   # Wait between half and one and a half times the interval.
-  sleep $((interval / 2 + RANDOM % (interval + 1)))
+  run sleep $((interval / 2 + RANDOM % (interval + 1)))
 done
