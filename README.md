@@ -11,6 +11,39 @@ That dashboard answers questions you'd ask about your own build setup, such as w
 > [!IMPORTANT]
 > To run the stack, you'll need [Determinate Nix][determinate-nix] 3.23.0 or later (otherwise you won't get any traces to visualize).
 
+### Send traces from the Nix daemon
+
+On a multi-user install, the Nix daemon does the actual building and downloading, and it exports its own traces.
+It [ignores OpenTelemetry settings sent by clients][determinate-nix-otel], so the example can't configure it for you.
+Without this step, the dashboard's top row (Nix commands) still fills in, but every panel about builds and caches stays empty.
+
+Add these settings to `/etc/nix/nix.custom.conf`:
+
+```ini
+otlp = true
+otlp-endpoint = http://127.0.0.1:4318
+```
+
+If [nix-darwin] manages your Nix configuration, set them in `determinateNix.customSettings` instead, and on NixOS, set them in `nix.settings`.
+
+Then restart the daemon so it picks them up.
+On macOS:
+
+```shell
+sudo launchctl kickstart -k system/systems.determinate.nix-daemon
+```
+
+On Linux:
+
+```shell
+sudo systemctl restart nix-daemon
+```
+
+The daemon then sends traces to port 4318 whenever it builds or downloads something, even when the example isn't running.
+If nothing is listening there, Nix logs a warning instead of failing, and you can set `otlp = false` again once you're done.
+
+### Start the example
+
 Run the example using the flake published on [FlakeHub]:
 
 ```shell
@@ -47,6 +80,7 @@ The example listens on these ports, all bound to `127.0.0.1`, so make sure those
 [determinate-nix-otel]: https://docs.determinate.systems/determinate-nix/opentelemetry
 [flakehub]: https://flakehub.com
 [grafana]: https://grafana.com/oss/grafana
+[nix-darwin]: https://github.com/nix-darwin/nix-darwin
 [otel-collector]: https://opentelemetry.io/docs/collector
 [process-compose]: https://f1bonacc1.github.io/process-compose
 [tempo]: https://grafana.com/oss/tempo
