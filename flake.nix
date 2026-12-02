@@ -113,7 +113,7 @@
                 environment = {
                   GRAFANA_PROVISIONING_DIR = "${./config/grafana/provisioning}";
                 };
-                depends_on.generate-traces.condition = "process_healthy";
+                depends_on.tempo.condition = "process_healthy";
                 readiness_probe = {
                   exec.command = "curl -fsS http://127.0.0.1:3000/api/health";
                   initial_delay_seconds = 5;
@@ -130,12 +130,6 @@
                   OTEL_EXPORTER_OTLP_ENDPOINT = "http://127.0.0.1:4318";
                 };
                 depends_on.otelcol.condition = "process_healthy";
-                readiness_probe = {
-                  exec.command = "test -e \"$DATA_DIR/traces-ready\"";
-                  initial_delay_seconds = 5;
-                  period_seconds = 2;
-                  failure_threshold = 300;
-                };
               };
             };
           };

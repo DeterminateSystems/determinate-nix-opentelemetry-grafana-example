@@ -8,7 +8,6 @@
 
 nixpkgs="https://flakehub.com/f/DeterminateSystems/nixpkgs-weekly/0.1"
 interval="${TRACE_INTERVAL:-30}"
-ready_marker="$DATA_DIR/traces-ready"
 fix_marker="$DATA_DIR/fix-impurity"
 state_dir="$DATA_DIR/demo-project"
 
@@ -91,7 +90,6 @@ run_job() {
   echo "[$name] Done"
 }
 
-rm -f "$ready_marker"
 mkdir -p "$state_dir"
 
 echo "Sending traces to $OTEL_EXPORTER_OTLP_ENDPOINT about every ${interval}s"
@@ -148,11 +146,6 @@ while true; do
   fi
 
   wait
-
-  if [[ ! -e "$ready_marker" ]]; then
-    touch "$ready_marker"
-    echo "First round done. Grafana is starting at http://127.0.0.1:3000"
-  fi
 
   # Wait between a third and five thirds of the interval, and now and then go
   # quiet for a few minutes.
