@@ -1,7 +1,3 @@
-# Single-binary Tempo that stores traces on local disk. Traces arrive from the
-# OpenTelemetry Collector (config/otel-collector.yaml), not from Nix directly.
-# ${DATA_DIR} is expanded at startup (-config.expand-env=true).
-
 stream_over_http_enabled: true
 
 server:
@@ -9,61 +5,30 @@ server:
   http_listen_port: 3200
   grpc_listen_address: 127.0.0.1
   grpc_listen_port: 9095
-  log_level: info
 
 distributor:
   receivers:
     otlp:
       protocols:
         grpc:
-          endpoint: 127.0.0.1:14317
+          endpoint: 127.0.0.1:4417
 
-# Turns client/server span pairs into service graph metrics in Prometheus.
-# Client spans with no matching server span (like Nix's requests to binary
-# caches) become edges to a node named after their server.address.
-metrics_generator:
-  storage:
-    path: ${DATA_DIR}/tempo/generator/wal
-    remote_write:
-      - url: http://127.0.0.1:9090/api/v1/write
-        send_exemplars: true
-  processor:
-    service_graphs:
-      peer_attributes: [server.address]
-      wait: 5s
-
-# Tempo 3 defaults several of these to /var/tempo; keep everything in DATA_DIR
 live_store:
   shutdown_marker_dir: ${DATA_DIR}/tempo/live-store/shutdown-marker
   wal:
-    path: ${DATA_DIR}/tempo/live-store/traces
+    path: ${DATA_DIR}/tempo/live-store/wal
 
 block_builder:
   wal:
-    path: ${DATA_DIR}/tempo/block-builder/traces
+    path: ${DATA_DIR}/tempo/block-builder/wal
 
 backend_scheduler:
   local_work_path: ${DATA_DIR}/tempo/backend-scheduler
 
-# Tuned for a single machine: pick up new blocks quickly and serve TraceQL
-# metrics (the dashboard's charts) from them almost immediately
-query_frontend:
-  metrics:
-    query_backend_after: 1m
-
 storage:
   trace:
     backend: local
-    blocklist_poll: 15s
     wal:
       path: ${DATA_DIR}/tempo/wal
     local:
       path: ${DATA_DIR}/tempo/blocks
-
-overrides:
-  defaults:
-    metrics_generator:
-      processors: [service-graphs]
-
-usage_report:
-  reporting_enabled: false

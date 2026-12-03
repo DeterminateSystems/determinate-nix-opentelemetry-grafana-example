@@ -3,6 +3,7 @@ apiVersion: 1
 providers:
   - name: nix
     type: file
-    allowUiUpdates: true
+    disableDeletion: true
+    allowUiUpdates: false
     options:
-      path: $CONFIG_DIR/grafana/dashboards
+      path: $GRAFANA_PROVISIONING_DIR/dashboards

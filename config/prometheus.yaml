@@ -1,3 +1,0 @@
-# Prometheus only stores the service graph metrics Tempo remote-writes to it
-global:
-  scrape_interval: 15s

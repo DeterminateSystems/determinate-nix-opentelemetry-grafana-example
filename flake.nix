@@ -1,104 +1,148 @@
 {
-  description = "Send OpenTelemetry traces from Determinate Nix to Grafana Tempo";
+  description = "Send Determinate Nix OpenTelemetry traces to Grafana";
 
-  inputs.nixpkgs.url = "https://flakehub.com/f/NixOS/nixpkgs/0.1";
+  inputs = {
+    nixpkgs.url = "https://flakehub.com/f/DeterminateSystems/nixpkgs-weekly/0.1";
+    up = {
+      url = "https://flakehub.com/f/DeterminateSystems/up/0.1";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    flake-schemas.follows = "up/flake-schemas";
+  };
 
   outputs =
     inputs:
     let
-      inherit (inputs.nixpkgs) lib;
-
       supportedSystems = [
-        "x86_64-linux"
-        "aarch64-linux"
         "aarch64-darwin"
+        "aarch64-linux"
+        "x86_64-linux"
       ];
 
       forEachSupportedSystem =
         f:
-        lib.genAttrs supportedSystems (
+        inputs.nixpkgs.lib.genAttrs supportedSystems (
           system:
           f {
             inherit system;
-            pkgs = import inputs.nixpkgs { inherit system; };
+            pkgs = import inputs.nixpkgs {
+              inherit system;
+              overlays = [ inputs.up.overlays.default ];
+            };
           }
         );
-
-      # Where Nix should send traces (Tempo's OTLP/HTTP receiver)
-      otlpEndpoint = "http://localhost:4318";
     in
     {
-      packages = forEachSupportedSystem (
-        { pkgs, system }:
-        {
-          # Stands up the collector, Tempo, Prometheus, and Grafana with
-          # process-compose. Config files are read from the flake source;
-          # mutable state goes in ./.data.
-          up = pkgs.writeShellApplication {
-            name = "up";
-            runtimeInputs = with pkgs; [
-              process-compose
-              tempo
-              grafana
-              prometheus
-              opentelemetry-collector-contrib
-              curl
-            ];
-            text = ''
-              export CONFIG_DIR="${inputs.self}/config"
-              export DATA_DIR="''${DATA_DIR:-$PWD/.data}"
-              export GRAFANA_HOME="${pkgs.grafana}/share/grafana"
-              mkdir -p "$DATA_DIR"
-              exec process-compose up --config "${inputs.self}/process-compose.yaml" "$@"
-            '';
-          };
-
-          # Runs any Nix command with tracing pointed at the local Tempo
-          # instance, for example `trace build nixpkgs#cowsay`.
-          trace = pkgs.writeShellApplication {
-            name = "trace";
-            text = ''
-              export OTEL_EXPORTER_OTLP_ENDPOINT="''${OTEL_EXPORTER_OTLP_ENDPOINT:-${otlpEndpoint}}"
-              exec nix "$@"
-            '';
-          };
-
-          # Fills Tempo with a mix of traced Nix commands. Uses the `nix` on
-          # your PATH, since tracing requires Determinate Nix.
-          seed = pkgs.writeShellApplication {
-            name = "seed";
-            runtimeInputs = with pkgs; [ curl ];
-            text = builtins.readFile ./seed.sh;
-          };
-
-          default = inputs.self.packages.${system}.up;
-        }
-      );
+      schemas = {
+        inherit (inputs.flake-schemas.schemas)
+          apps
+          checks
+          devShells
+          formatter
+          schemas
+          ;
+        inherit (inputs.up.exportedSchemas) processTrees;
+      };
 
       devShells = forEachSupportedSystem (
         { pkgs, system }:
         {
           default = pkgs.mkShellNoCC {
             packages = with pkgs; [
-              process-compose
+              opentelemetry-collector
               tempo
               grafana
-              prometheus
-              opentelemetry-collector-contrib
-              curl
-              inputs.self.packages.${system}.trace
-              inputs.self.packages.${system}.seed
-              inputs.self.formatter.${system}
+
+              inputs.self.processTrees.${system}.example
             ];
-
-            env.GRAFANA_HOME = "${pkgs.grafana}/share/grafana";
-
-            shellHook = ''
-              export CONFIG_DIR="$PWD/config"
-              export DATA_DIR="$PWD/.data"
-              mkdir -p "$DATA_DIR"
-            '';
           };
+        }
+      );
+
+      apps = forEachSupportedSystem (
+        { system, ... }:
+        {
+          default = {
+            type = "app";
+            program = "${inputs.self.processTrees.${system}.example}/bin/run-example";
+          };
+        }
+      );
+
+      processTrees = forEachSupportedSystem (
+        { pkgs, ... }:
+        {
+          example = pkgs.lib.mkProcessTree {
+            name = "run-example";
+
+            package = pkgs.writeShellScriptBin "process-compose" ''
+              exec ${pkgs.lib.getExe pkgs.process-compose} --ordered-shutdown --port 8090 "$@"
+            '';
+
+            packages = [ pkgs.curl ];
+
+            environment = {
+              DATA_DIR = "$PWD/.data";
+            };
+
+            processes = {
+              tempo = {
+                packages = [ pkgs.tempo ];
+                command = "exec tempo -config.file=${./config/tempo.yaml} -config.expand-env=true";
+                readiness_probe = {
+                  exec.command = "curl -fsS http://127.0.0.1:3200/ready";
+                  initial_delay_seconds = 2;
+                  period_seconds = 5;
+                };
+              };
+
+              otelcol = {
+                packages = [ pkgs.opentelemetry-collector ];
+                command = "exec otelcol --config=${./config/otelcol.yaml}";
+                depends_on.tempo.condition = "process_healthy";
+                readiness_probe = {
+                  exec.command = "curl -fsS http://127.0.0.1:13133/";
+                  initial_delay_seconds = 2;
+                  period_seconds = 5;
+                };
+              };
+
+              grafana = {
+                packages = [ pkgs.grafana ];
+                command = "exec grafana server --homepath ${pkgs.grafana}/share/grafana --config ${./config/grafana/grafana.ini}";
+                environment = {
+                  GRAFANA_PROVISIONING_DIR = "${./config/grafana/provisioning}";
+                };
+                depends_on.tempo.condition = "process_healthy";
+                readiness_probe = {
+                  exec.command = "curl -fsS http://127.0.0.1:3000/api/health";
+                  initial_delay_seconds = 5;
+                  period_seconds = 5;
+                };
+              };
+
+              generate-traces = {
+                command = builtins.readFile ./scripts/generate-traces.sh;
+                environment = {
+                  COREUTILS = "${pkgs.coreutils}";
+                  DEMO_DERIVATION = "${./scripts/demo.nix}";
+                  NIX_DEBUG_OTEL = "1";
+                  OTEL_EXPORTER_OTLP_ENDPOINT = "http://127.0.0.1:4318";
+                };
+                depends_on.otelcol.condition = "process_healthy";
+              };
+            };
+          };
+        }
+      );
+
+      checks = forEachSupportedSystem (
+        { pkgs, ... }:
+        {
+          shellcheck = pkgs.runCommand "shellcheck" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
+            shellcheck --shell=bash ${./scripts}/*.sh
+            touch $out
+          '';
         }
       );
 
